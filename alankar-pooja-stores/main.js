@@ -211,11 +211,11 @@ function registerHandlers() {
     }
   });
 
-  // Send raw TSPL commands directly to TSC printer via PowerShell
-  // This bypasses Windows print processing — bytes go straight to printer
+  // Send raw TSPL commands directly to TSC printer
+  // Tries Python first (most reliable), falls back to PowerShell
   safeHandle('tsc:printRaw', async (_, printerName, tsplCommands) => {
     if (process.platform !== 'win32') {
-      return { ok: false, error: 'TSPL printing is only supported on Windows' };
+      return { ok: false, error: 'TSC printing is only supported on Windows' };
     }
     if (!printerName) {
       return { ok: false, error: 'No printer name provided' };
@@ -228,11 +228,36 @@ function registerHandlers() {
       return { ok: false, error: 'Could not write temp file: ' + err.message };
     }
 
+    // === Try Python first (most reliable) ===
+    const pythonScript = path.join(__dirname, 'print_tsc.py');
+    if (fs.existsSync(pythonScript)) {
+      const pythonResult = await new Promise((resolve) => {
+        const py = spawn('python', [pythonScript, printerName, tempFile], { windowsHide: true });
+        let stdout = '', stderr = '';
+        py.stdout.on('data', d => stdout += d.toString());
+        py.stderr.on('data', d => stderr += d.toString());
+        py.on('close', (code) => {
+          resolve({ code, stdout, stderr });
+        });
+        py.on('error', (err) => {
+          resolve({ code: -1, stderr: 'Python not available: ' + err.message });
+        });
+      });
+
+      if (pythonResult.code === 0) {
+        try { fs.unlinkSync(tempFile); } catch (e) {}
+        return { ok: true, output: pythonResult.stdout.trim(), method: 'python' };
+      }
+      // If Python failed but isn't missing, log and fall through to PowerShell
+      console.log('[TSC] Python attempt:', pythonResult.code, pythonResult.stderr);
+    }
+
+    // === Fallback: PowerShell ===
     return new Promise((resolve) => {
       const psScript = path.join(__dirname, 'print-raw.ps1');
       if (!fs.existsSync(psScript)) {
         try { fs.unlinkSync(tempFile); } catch (e) {}
-        resolve({ ok: false, error: 'print-raw.ps1 not found at ' + psScript });
+        resolve({ ok: false, error: 'Neither Python nor PowerShell script available. Install Python from python.org and run: pip install pywin32' });
         return;
       }
 
@@ -251,11 +276,11 @@ function registerHandlers() {
       ps.on('close', (code) => {
         try { fs.unlinkSync(tempFile); } catch (e) {}
         if (code === 0) {
-          resolve({ ok: true, output: stdout.trim() });
+          resolve({ ok: true, output: stdout.trim(), method: 'powershell' });
         } else {
           resolve({
             ok: false,
-            error: (stderr.trim() || stdout.trim() || `PowerShell exited with code ${code}`),
+            error: (stderr.trim() || stdout.trim() || `Print failed (code ${code})`),
             code: code,
           });
         }
@@ -263,7 +288,7 @@ function registerHandlers() {
 
       ps.on('error', (err) => {
         try { fs.unlinkSync(tempFile); } catch (e) {}
-        resolve({ ok: false, error: 'Failed to start PowerShell: ' + err.message });
+        resolve({ ok: false, error: 'Failed to start print process: ' + err.message });
       });
     });
   });

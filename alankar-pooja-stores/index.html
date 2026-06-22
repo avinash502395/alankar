@@ -2177,10 +2177,9 @@ async function buildAndPrintTSCLabels(product, qty, opts) {
   const cGapDots = Math.round(cGap * 8);
   const colOffset = labelWdots + cGapDots;  // offset from left col to right col
 
-  // Sanitize strings
   const bc = String(product.barcode || '').replace(/"/g, '');
-  const name = String(product.name || '').replace(/"/g, '').substring(0, 18);
-  const price = `MRP Rs.${Number(product.selling_price).toFixed(2)}`;
+  const name = String(product.name || '').replace(/"/g, '').substring(0, 14).toUpperCase();
+  const price = `Rs.${Number(product.selling_price).toFixed(0)}`;
 
   // Build TSPL — SIZE matches FULL ROW so the printer treats each row as one page
   let tspl = '';
@@ -2188,31 +2187,26 @@ async function buildAndPrintTSCLabels(product, qty, opts) {
   tspl += `GAP ${rGap} mm, 0\r\n`;
   tspl += `DENSITY ${density}\r\n`;
   tspl += `SPEED ${speed}\r\n`;
-  tspl += `DIRECTION 0\r\n`;
+  tspl += `DIRECTION 1\r\n`;
   tspl += `REFERENCE 0,0\r\n`;
   tspl += `CLS\r\n`;
 
   // Helper to render one label's content at a given x-offset (dots)
-  // Label layout (within 38mm × 25mm area):
-  //   barcode at top (y=12, 60 dots tall = 7.5mm)
-  //   barcode number below (y=80)
-  //   product name (y=110)
-  //   MRP (y=145)
+  // Layout (top to bottom): Name → Barcode → MRP
+  // Safe margins: 25dots (3mm) from top/bottom edges to avoid print head dead zones
   function emitLabel(xOffset) {
     const cx = xOffset + Math.round(labelWdots / 2);
     const bcX = xOffset + 12;
-    const bcY = 12;
-    const bcH = 60;  // 7.5mm tall — readable & compact
-    const numY = bcY + bcH + 6;
-    const nameY = numY + 22;
-    const priceY = nameY + 30;
+    const nameY = 28;        // ↓ moved down from 12 to avoid top edge cut-off
+    const bcY = 60;          // ↓ adjusted accordingly
+    const bcH = 60;          // barcode height (7.5mm)
+    const priceY = 165;      // moved up slightly to stay within label
     let out = '';
-    // BARCODE x, y, "type", height, readable(0=no), rotation, narrow, wide, "data"
-    out += `BARCODE ${bcX}, ${bcY}, "128", ${bcH}, 0, 0, 2, 4, "${bc}"\r\n`;
-    // TEXT x, y, "font", rotation, x_mult, y_mult, alignment(2=center), "data"
-    out += `TEXT ${cx}, ${numY}, "1", 0, 1, 1, 2, "${bc}"\r\n`;
-    out += `TEXT ${cx}, ${nameY}, "3", 0, 1, 1, 2, "${name}"\r\n`;
-    out += `TEXT ${cx}, ${priceY}, "3", 0, 1, 1, 2, "${price}"\r\n`;
+    // TEXT x,y,"font",rotation,x_mult,y_mult,alignment(2=center),"data"
+    out += `TEXT ${cx},${nameY},"3",0,1,1,2,"${name}"\r\n`;
+    // BARCODE x,y,"type",height,readable(1=show number),rotation,narrow,wide,"data"
+    out += `BARCODE ${bcX},${bcY},"128",${bcH},1,0,2,4,"${bc}"\r\n`;
+    out += `TEXT ${cx},${priceY},"3",0,1,1,2,"${price}"\r\n`;
     return out;
   }
 
