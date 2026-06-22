@@ -1,0 +1,34 @@
+import win32print
+
+# === CONFIGURATION ===
+PRINTER_NAME = "TSC TE244"
+
+# Build TSPL command (TSC's native language)
+tspl = b"""SIZE 78 mm, 25 mm
+GAP 2 mm, 0
+DIRECTION 1
+DENSITY 8
+SPEED 4
+CLS
+TEXT 152,12,"3",0,1,1,2,"TEST"
+TEXT 472,12,"3",0,1,1,2,"TEST"
+BARCODE 12,40,"128",60,1,0,2,4,"8901234567890"
+BARCODE 332,40,"128",60,1,0,2,4,"8901234567890"
+TEXT 152,170,"3",0,1,1,2,"Rs.99"
+TEXT 472,170,"3",0,1,1,2,"Rs.99"
+PRINT 1
+"""
+
+# Send to printer
+print(f"Sending to {PRINTER_NAME}...")
+hprinter = win32print.OpenPrinter(PRINTER_NAME)
+try:
+    job = win32print.StartDocPrinter(hprinter, 1, ("Alankar Label", None, "RAW"))
+    win32print.StartPagePrinter(hprinter)
+    win32print.WritePrinter(hprinter, tspl)
+    win32print.EndPagePrinter(hprinter)
+    win32print.EndDocPrinter(hprinter)
+    print(f"✅ SUCCESS: Sent {len(tspl)} bytes to {PRINTER_NAME}")
+    print("Check your TSC printer — 2 labels should print side by side")
+finally:
+    win32print.ClosePrinter(hprinter)
