@@ -134,7 +134,7 @@ const defaultSettings = {
   tsc_label_height: '25',
   tsc_column_gap:   '2',
   tsc_row_gap:      '2',
-  tsc_columns:      '1',
+  tsc_columns:      '2',
   tsc_printer_name: 'TSC TE244',
   tsc_density:      '8',
   tsc_speed:        '4',

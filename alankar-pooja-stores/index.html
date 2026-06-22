@@ -2144,7 +2144,7 @@ function printTSCLabels() {
 }
 
 // TSC LABEL PRINTING — uses native TSPL commands sent directly to printer
-// Bypasses Chromium HTML rendering entirely. Guaranteed pixel-perfect output.
+// Handles 2-up labels correctly: prints content on BOTH columns per print cycle
 async function buildAndPrintTSCLabels(product, qty, opts) {
   opts = opts || {};
   const s = settings;
@@ -2152,67 +2152,89 @@ async function buildAndPrintTSCLabels(product, qty, opts) {
   const useTSPL = (s.tsc_use_tspl !== '0');
 
   if (!useTSPL) {
-    // Fallback to HTML print (legacy)
     return buildAndPrintTSCLabelsHTML(product, qty, opts);
   }
 
-  // Build TSPL commands
+  // Single label dimensions
   const labelW = parseFloat(s.tsc_label_width)  || 38;
   const labelH = parseFloat(s.tsc_label_height) || 25;
-  const gap    = parseFloat(s.tsc_row_gap)      || 2;
+  const cGap   = parseFloat(s.tsc_column_gap)   || 2;
+  const rGap   = parseFloat(s.tsc_row_gap)      || 2;
+  const cols   = parseInt(s.tsc_columns)        || 2;
   const density = parseInt(s.tsc_density)       || 8;
   const speed   = parseInt(s.tsc_speed)         || 4;
 
-  // 203 DPI = 8 dots/mm. All TSPL coordinates are in dots.
-  const labelWdots = Math.round(labelW * 8);
-  const labelHdots = Math.round(labelH * 8);
+  // Full row dimensions (both labels + column gap)
+  const rowW = (labelW * cols) + (cGap * (cols - 1));
+  const rowH = labelH;
 
-  // Escape barcode/text for TSPL (avoid quotes)
+  // Calculate number of physical rows needed
+  const rows = Math.ceil(qty / cols);
+
+  // 203 DPI = 8 dots/mm
+  const labelWdots = Math.round(labelW * 8);
+  const rowWdots = Math.round(rowW * 8);
+  const cGapDots = Math.round(cGap * 8);
+  const colOffset = labelWdots + cGapDots;  // offset from left col to right col
+
+  // Sanitize strings
   const bc = String(product.barcode || '').replace(/"/g, '');
-  const name = String(product.name || '').replace(/"/g, '').substring(0, 22);
+  const name = String(product.name || '').replace(/"/g, '').substring(0, 18);
   const price = `MRP Rs.${Number(product.selling_price).toFixed(2)}`;
 
-  // Position calculations (dots)
-  // Layout (top to bottom):
-  //   1. Barcode (~8mm tall = 64 dots)
-  //   2. Barcode number (small text under barcode)
-  //   3. Product name
-  //   4. MRP (bold)
-  const padding = 8;  // dots (1mm)
-  const barcodeY = 16;
-  const barcodeHeight = 64;  // dots (8mm)
-  const numY = barcodeY + barcodeHeight + 4;
-  const nameY = numY + 24;
-  const priceY = nameY + 28;
-
-  // Width of barcode: total label width minus padding on both sides
-  const barcodeX = padding;
-  // narrow bar width = 2 dots, wide = 4 dots (Code-128 readable at 203 DPI)
-
+  // Build TSPL — SIZE matches FULL ROW so the printer treats each row as one page
   let tspl = '';
-  tspl += `SIZE ${labelW} mm, ${labelH} mm\r\n`;
-  tspl += `GAP ${gap} mm, 0\r\n`;
+  tspl += `SIZE ${rowW} mm, ${rowH} mm\r\n`;
+  tspl += `GAP ${rGap} mm, 0\r\n`;
   tspl += `DENSITY ${density}\r\n`;
   tspl += `SPEED ${speed}\r\n`;
-  tspl += `DIRECTION 1\r\n`;
+  tspl += `DIRECTION 0\r\n`;
   tspl += `REFERENCE 0,0\r\n`;
   tspl += `CLS\r\n`;
-  // BARCODE x, y, "type", height, readable(0/1), rotation, narrow, wide, "data"
-  tspl += `BARCODE ${barcodeX}, ${barcodeY}, "128", ${barcodeHeight}, 0, 0, 2, 4, "${bc}"\r\n`;
-  // TEXT x, y, "font", rotation, x_mult, y_mult, [alignment], "string"
-  // alignment: 1=left, 2=center, 3=right
-  // x = center of label for centered text
-  const cx = Math.round(labelWdots / 2);
-  tspl += `TEXT ${cx}, ${numY}, "1", 0, 1, 1, 2, "${bc}"\r\n`;
-  tspl += `TEXT ${cx}, ${nameY}, "3", 0, 1, 1, 2, "${name}"\r\n`;
-  tspl += `TEXT ${cx}, ${priceY}, "3", 0, 1, 1, 2, "${price}"\r\n`;
-  tspl += `PRINT ${qty}, 1\r\n`;
 
-  // Send raw to printer
+  // Helper to render one label's content at a given x-offset (dots)
+  // Label layout (within 38mm × 25mm area):
+  //   barcode at top (y=12, 60 dots tall = 7.5mm)
+  //   barcode number below (y=80)
+  //   product name (y=110)
+  //   MRP (y=145)
+  function emitLabel(xOffset) {
+    const cx = xOffset + Math.round(labelWdots / 2);
+    const bcX = xOffset + 12;
+    const bcY = 12;
+    const bcH = 60;  // 7.5mm tall — readable & compact
+    const numY = bcY + bcH + 6;
+    const nameY = numY + 22;
+    const priceY = nameY + 30;
+    let out = '';
+    // BARCODE x, y, "type", height, readable(0=no), rotation, narrow, wide, "data"
+    out += `BARCODE ${bcX}, ${bcY}, "128", ${bcH}, 0, 0, 2, 4, "${bc}"\r\n`;
+    // TEXT x, y, "font", rotation, x_mult, y_mult, alignment(2=center), "data"
+    out += `TEXT ${cx}, ${numY}, "1", 0, 1, 1, 2, "${bc}"\r\n`;
+    out += `TEXT ${cx}, ${nameY}, "3", 0, 1, 1, 2, "${name}"\r\n`;
+    out += `TEXT ${cx}, ${priceY}, "3", 0, 1, 1, 2, "${price}"\r\n`;
+    return out;
+  }
+
+  if (cols === 1) {
+    // Single column — print one label per row
+    tspl += emitLabel(0);
+    tspl += `PRINT ${qty}, 1\r\n`;
+  } else {
+    // Multi-column — print all columns in one row
+    for (let c = 0; c < cols; c++) {
+      tspl += emitLabel(c * colOffset);
+    }
+    tspl += `PRINT ${rows}, 1\r\n`;
+  }
+
+  // Send to printer
   try {
+    console.log('[TSC] Sending TSPL:', tspl);
     const result = await API.tscPrintRaw(printerName, tspl);
     if (result && result.ok) {
-      showAlert(`✅ Sent ${qty} label${qty>1?'s':''} to ${printerName}`);
+      const actualCount = cols === 1 ? qty : (rows * cols);
+      showAlert(`✅ Sent ${actualCount} label${actualCount>1?'s':''} (${rows} row${rows>1?'s':''}) to ${printerName}`);
     } else {
       const err = (result && result.error) || 'Unknown error';
       showAlert(`Print failed: ${err}`, 'e');
@@ -2220,6 +2242,7 @@ async function buildAndPrintTSCLabels(product, qty, opts) {
     }
   } catch (err) {
     showAlert(`Print error: ${err.message}`, 'e');
+    console.error('TSC print exception:', err);
   }
 }
 
