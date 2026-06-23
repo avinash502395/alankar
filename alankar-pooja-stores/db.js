@@ -136,42 +136,24 @@ const defaultSettings = {
   tsc_row_gap:      '2',
   tsc_columns:      '2',
   tsc_printer_name: 'TSC TE244',
-  tsc_density:      '8',
-  tsc_speed:        '4',
+  tsc_density:      '12',
+  tsc_speed:        '2',
   tsc_use_tspl:     '1',  // '1' = use direct TSPL printing (recommended), '0' = use HTML print
   // Bill printer (TVS thermal)
   bill_printer_name: 'TVSE RP3200 Lite',
   bill_silent_print: '1',  // '1' = no print dialog, prints directly to bill printer
+  // Auto-backup on app close
+  auto_backup_enabled: '1', // '1' = backup database silently every time app closes
+  auto_backup_folder:  '',  // User picks folder (or default = Documents/AlankarBackups)
+  last_auto_backup:    '',  // Timestamp of last successful auto-backup
 };
 for (const [k, v] of Object.entries(defaultSettings)) {
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(k, v);
 }
 
-const productCount = db.prepare('SELECT COUNT(*) as c FROM products').get().c;
-if (productCount === 0) {
-  const seed = db.prepare(`
-    INSERT INTO products (name,category,unit,hsn,gst_rate,selling_price,cost_price,stock,min_stock,barcode)
-    VALUES (?,?,?,?,?,?,?,?,?,?)
-  `);
-  const seedData = [
-    ['Agarbatti Premium Pack','Agarbatti & Dhoop','Pack','3307',5,45,28,120,20,'8901234567001'],
-    ['Clay Diya Set of 10','Diyas & Lamps','Pack','6914',5,30,18,8,15,'8901234567002'],
-    ['Kumkum Powder 50g','Camphor & Kumkum','Pack','3304',12,20,10,55,10,'8901234567003'],
-    ['Camphor Tablets Box','Camphor & Kumkum','Box','2914',5,35,20,40,10,'8901234567004'],
-    ['Tulsi Garland','Flowers & Garlands','Piece','0604',0,25,12,6,10,'8901234567005'],
-    ['Brass Diya Small','Diyas & Lamps','Piece','8311',12,150,90,22,5,'8901234567006'],
-    ['Puja Thali Set','Puja Thali','Piece','7323',12,350,200,12,3,'8901234567007'],
-    ['Sandalwood Powder 100g','Camphor & Kumkum','Pack','3307',12,80,45,30,8,'8901234567008'],
-    ['Cotton Wicks (100pcs)','Diyas & Lamps','Pack','5601',5,15,8,60,15,'8901234567009'],
-    ['Coconut Medium','Coconut & Fruits','Piece','0801',0,30,18,25,10,'8901234567010'],
-    ['Ganesha Idol Brass','Idols & Murtis','Piece','8311',12,850,500,8,3,'8901234567011'],
-    ['Lakshmi Idol Medium','Idols & Murtis','Piece','8311',12,650,400,10,3,'8901234567012'],
-    ['Sacred Thread Bundle','Sacred Threads','Bundle','5605',5,40,22,45,10,'8901234567013'],
-    ['Hanuman Chalisa Book','Books & Mantras','Piece','4901',0,25,15,30,10,'8901234567014'],
-    ['Pure Ghee Lamp Oil','Diyas & Lamps','Pack','1517',5,180,120,18,5,'8901234567015'],
-  ];
-  db.transaction(() => seedData.forEach(r => seed.run(...r)))();
-}
+// NO automatic seed data — production app starts with empty product list.
+// Users add their own real products through the UI.
+// (Previous version added 15 sample pooja products on first run — removed for production.)
 
 const Products = {
   list:        () => db.prepare('SELECT * FROM products WHERE is_active=1 ORDER BY name').all(),
@@ -461,6 +443,10 @@ const Settings = {
   getAll: () => {
     const rows = db.prepare('SELECT key, value FROM settings').all();
     return Object.fromEntries(rows.map(r => [r.key, r.value]));
+  },
+  get: (key) => {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return row ? row.value : null;
   },
   set: (key, value) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value),
   setMany: (obj) => {

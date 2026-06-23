@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -163,6 +163,56 @@ function registerHandlers() {
   safeHandle('backup:export',    () => handleBackup());
   safeHandle('backup:getDbPath', () => Backup.getDbPath());
 
+  // Silent auto-backup to user-configured folder (or default to Documents/AlankarBackups)
+  // Returns { ok, path, error } — used both manually and on app-close
+  safeHandle('backup:auto', async (_, folder) => {
+    try {
+      const dbPath = Backup.getDbPath();
+      if (!fs.existsSync(dbPath)) {
+        return { ok: false, error: 'Database file not found' };
+      }
+      // Default folder: Documents/AlankarBackups
+      const defaultFolder = path.join(app.getPath('documents'), 'AlankarBackups');
+      const targetFolder = folder && folder.trim() ? folder.trim() : defaultFolder;
+      // Create folder if missing
+      if (!fs.existsSync(targetFolder)) {
+        fs.mkdirSync(targetFolder, { recursive: true });
+      }
+      // Backup file name: alankar-backup-YYYY-MM-DD_HH-MM.db
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+      const backupName = `alankar-backup-${stamp}.db`;
+      const backupPath = path.join(targetFolder, backupName);
+      fs.copyFileSync(dbPath, backupPath);
+      // Cleanup old backups — keep only last 14
+      try {
+        const files = fs.readdirSync(targetFolder)
+          .filter(f => f.startsWith('alankar-backup-') && f.endsWith('.db'))
+          .map(f => ({ name: f, path: path.join(targetFolder, f), mtime: fs.statSync(path.join(targetFolder, f)).mtimeMs }))
+          .sort((a, b) => b.mtime - a.mtime);
+        if (files.length > 14) {
+          files.slice(14).forEach(f => { try { fs.unlinkSync(f.path); } catch (e) {} });
+        }
+      } catch (e) { /* ignore cleanup errors */ }
+      return { ok: true, path: backupPath };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  });
+
+  // Let user pick a custom backup folder
+  safeHandle('backup:pickFolder', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Choose Auto-Backup Folder',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths || !result.filePaths.length) {
+      return { ok: false };
+    }
+    return { ok: true, path: result.filePaths[0] };
+  });
+
   safeHandle('print:html', (_, htmlContent, options) => {
     options = options || {};
     return new Promise((resolve) => {
@@ -208,6 +258,20 @@ function registerHandlers() {
     } catch (err) {
       console.error('Error listing printers:', err);
       return [];
+    }
+  });
+
+  // Open a URL in the user's default browser (used for WhatsApp Web sharing)
+  safeHandle('shell:openExternal', async (_, url) => {
+    try {
+      // Basic safety: only allow https:// or http:// URLs
+      if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+        return { ok: false, error: 'Only http(s) URLs are allowed' };
+      }
+      await shell.openExternal(url);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
     }
   });
 
@@ -300,6 +364,44 @@ app.whenReady().then(() => {
   // CRITICAL: Register handlers BEFORE creating window — no race condition possible
   registerHandlers();
   createWindow();
+});
+
+// Auto-backup on app quit if enabled in settings
+let autoBackupAttempted = false;
+app.on('before-quit', async (event) => {
+  if (autoBackupAttempted || !db) return;
+  try {
+    const { Settings, Backup } = db;
+    const enabled = Settings.get('auto_backup_enabled');
+    if (enabled !== '1' && enabled !== 1 && enabled !== true) return;
+    autoBackupAttempted = true;
+    event.preventDefault();
+    const folder = Settings.get('auto_backup_folder') || '';
+    const dbPath = Backup.getDbPath();
+    if (fs.existsSync(dbPath)) {
+      const defaultFolder = path.join(app.getPath('documents'), 'AlankarBackups');
+      const targetFolder = folder && folder.trim() ? folder.trim() : defaultFolder;
+      if (!fs.existsSync(targetFolder)) fs.mkdirSync(targetFolder, { recursive: true });
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+      const backupPath = path.join(targetFolder, `alankar-backup-${stamp}.db`);
+      fs.copyFileSync(dbPath, backupPath);
+      Settings.set('last_auto_backup', new Date().toISOString());
+      try {
+        const files = fs.readdirSync(targetFolder)
+          .filter(f => f.startsWith('alankar-backup-') && f.endsWith('.db'))
+          .map(f => ({ name: f, path: path.join(targetFolder, f), mtime: fs.statSync(path.join(targetFolder, f)).mtimeMs }))
+          .sort((a, b) => b.mtime - a.mtime);
+        if (files.length > 14) files.slice(14).forEach(f => { try { fs.unlinkSync(f.path); } catch (e) {} });
+      } catch (e) {}
+      console.log('[AutoBackup] saved to:', backupPath);
+    }
+  } catch (err) {
+    console.error('[AutoBackup] error:', err);
+  } finally {
+    app.quit();
+  }
 });
 
 app.on('window-all-closed', () => {

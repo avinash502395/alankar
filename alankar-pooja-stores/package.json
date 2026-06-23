@@ -17,6 +17,7 @@
   "build": {
     "appId": "com.alankar.poojastore",
     "productName": "Alankar Pooja Stores",
+    "asar": false,
     "files": ["**/*", "!node_modules/.cache", "!dist", "!.git"],
     "win": {
       "target": [

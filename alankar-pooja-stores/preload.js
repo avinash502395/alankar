@@ -45,8 +45,11 @@ contextBridge.exposeInMainWorld('api', {
   backup: {
     export:    ()    => ipcRenderer.invoke('backup:export'),
     getDbPath: ()    => ipcRenderer.invoke('backup:getDbPath'),
+    auto:      (folder) => ipcRenderer.invoke('backup:auto', folder),
+    pickFolder: ()   => ipcRenderer.invoke('backup:pickFolder'),
   },
   printHTML: (html, options) => ipcRenderer.invoke('print:html', html, options || {}),
   printerList: () => ipcRenderer.invoke('printer:list'),
   tscPrintRaw: (printerName, tspl) => ipcRenderer.invoke('tsc:printRaw', printerName, tspl),
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
 });

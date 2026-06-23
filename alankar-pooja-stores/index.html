@@ -140,6 +140,17 @@ input[readonly]{background:var(--bg3);color:var(--text2)}
 .printer-card .name{font-size:13px;font-weight:700;color:var(--text);line-height:1.3}
 .printer-card .desc{font-size:11px;color:var(--text2);margin-top:3px}
 .printer-card .badge{display:inline-block;font-size:9.5px;background:var(--accent);color:#fff;padding:1.5px 6px;border-radius:8px;margin-top:5px;font-weight:700}
+.qp-card{padding:10px;border:2px solid var(--border);border-radius:var(--radius);cursor:pointer;background:#fff;transition:all .15s;user-select:none;display:flex;flex-direction:column;justify-content:space-between;min-height:74px}
+.qp-card:hover{border-color:var(--gold);background:#FFF8E1;transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,0.08)}
+.qp-card:active{transform:translateY(0);background:#FAEFD4}
+.qp-card .qp-name{font-size:12.5px;font-weight:700;color:var(--text);line-height:1.25;margin-bottom:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qp-card .qp-foot{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.qp-card .qp-price{font-size:13.5px;font-weight:900;color:var(--accent)}
+.qp-card .qp-stock{font-size:10.5px;color:var(--text2);font-weight:600}
+.qp-card .qp-stock.low{color:var(--danger)}
+.qp-card.disabled{opacity:0.5;cursor:not-allowed}
+.qp-card.disabled:hover{border-color:var(--border);background:#fff;transform:none;box-shadow:none}
+.btn-sm.active{background:var(--gold);color:#fff;border-color:var(--gold-dark)}
 .btn-block{width:100%;justify-content:center}
 
 /* PAYMENT BUTTONS */
@@ -281,6 +292,30 @@ input[readonly]{background:var(--bg3);color:var(--text2)}
     </section>
 
     <section id="sec-bill" class="sec">
+      <!-- Today's Summary - motivation card at top -->
+      <div id="today-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px">
+        <div class="ts-card" style="background:linear-gradient(135deg,#4CAF50,#2E7D32);color:#fff;padding:14px 16px;border-radius:12px;box-shadow:0 3px 10px rgba(46,125,50,0.25)">
+          <div style="font-size:11px;opacity:0.9;font-weight:600;letter-spacing:0.5px">💰 TODAY'S SALES</div>
+          <div id="ts-sales" style="font-size:24px;font-weight:900;margin-top:4px">₹0</div>
+          <div id="ts-sales-sub" style="font-size:11px;opacity:0.85;margin-top:2px">No bills yet</div>
+        </div>
+        <div class="ts-card" style="background:linear-gradient(135deg,#FF9800,#E65100);color:#fff;padding:14px 16px;border-radius:12px;box-shadow:0 3px 10px rgba(230,81,0,0.25)">
+          <div style="font-size:11px;opacity:0.9;font-weight:600;letter-spacing:0.5px">🧾 BILLS TODAY</div>
+          <div id="ts-bills" style="font-size:24px;font-weight:900;margin-top:4px">0</div>
+          <div id="ts-bills-sub" style="font-size:11px;opacity:0.85;margin-top:2px">Avg ₹0 per bill</div>
+        </div>
+        <div class="ts-card" style="background:linear-gradient(135deg,#7E57C2,#4527A0);color:#fff;padding:14px 16px;border-radius:12px;box-shadow:0 3px 10px rgba(69,39,160,0.25)">
+          <div style="font-size:11px;opacity:0.9;font-weight:600;letter-spacing:0.5px">📊 THIS MONTH</div>
+          <div id="ts-month" style="font-size:24px;font-weight:900;margin-top:4px">₹0</div>
+          <div id="ts-month-sub" style="font-size:11px;opacity:0.85;margin-top:2px">0 bills</div>
+        </div>
+        <div class="ts-card" style="background:linear-gradient(135deg,#EF5350,#C62828);color:#fff;padding:14px 16px;border-radius:12px;box-shadow:0 3px 10px rgba(198,40,40,0.25)">
+          <div style="font-size:11px;opacity:0.9;font-weight:600;letter-spacing:0.5px">⚠ LOW STOCK</div>
+          <div id="ts-lowstock" style="font-size:24px;font-weight:900;margin-top:4px">0</div>
+          <div id="ts-lowstock-sub" style="font-size:11px;opacity:0.85;margin-top:2px">items need restocking</div>
+        </div>
+      </div>
+
       <div class="bill-layout">
         <div>
           <div class="card">
@@ -317,14 +352,41 @@ input[readonly]{background:var(--bg3);color:var(--text2)}
                 <div style="font-size:24px">🔍</div>
                 <div style="flex:1;min-width:200px">
                   <label class="fl" style="display:block;margin-bottom:5px">Scan Barcode (TVS Scanner Ready)</label>
-                  <input id="bill-scan" placeholder="Scan a barcode here — item auto-adds on Enter..." autocomplete="off" style="font-family:'Courier New',monospace;font-size:15px;font-weight:700;border-color:var(--gold-dark);background:#fff"/>
+                  <input id="bill-scan" placeholder="Scan barcode OR type number — auto-adds on Enter" autocomplete="off" style="font-family:'Courier New',monospace;font-size:15px;font-weight:700;border-color:var(--gold-dark);background:#fff"/>
                 </div>
                 <div style="font-size:11px;color:var(--text2);font-weight:600;text-align:right">
-                  <div>🔫 Just scan with TVS gun</div>
+                  <div>🔫 Scan with TVS gun</div>
                   <div>or type code + <span class="kbd">Enter</span></div>
                 </div>
               </div>
               <div id="scan-feedback" style="margin-top:8px;font-size:12.5px;font-weight:600;display:none;padding:6px 10px;border-radius:6px"></div>
+              <!-- Fast product search for when scan fails -->
+              <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--gold-dark);position:relative">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div style="font-size:18px">🔎</div>
+                  <div style="flex:1;min-width:200px">
+                    <label class="fl" style="display:block;margin-bottom:5px;font-size:11.5px">Scan not working? Search by name — type 2+ letters</label>
+                    <input id="bill-search" placeholder="Type product name (e.g. 'kum' for kumkum)..." autocomplete="off" style="font-size:14px;background:#fff" oninput="searchProductOnBill()" onkeydown="onSearchKey(event)"/>
+                  </div>
+                  <div style="font-size:11px;color:var(--text2);font-weight:600;text-align:right">
+                    <div>↓ ↑ to navigate</div>
+                    <div><span class="kbd">Enter</span> to add</div>
+                  </div>
+                </div>
+                <div id="bill-search-results" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:2px solid var(--gold-dark);border-top:none;border-radius:0 0 8px 8px;max-height:280px;overflow-y:auto;z-index:50;box-shadow:0 4px 12px rgba(0,0,0,0.15)"></div>
+              </div>
+            </div>
+
+            <!-- Quick Pick: top selling / recent products -->
+            <div id="quick-pick-section" style="margin-bottom:14px;display:none">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                <div style="font-size:12.5px;font-weight:700;color:var(--text2);letter-spacing:0.3px">⚡ QUICK PICK — TOP SELLERS</div>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-sm" onclick="toggleQuickPickMode('top')" id="qp-tab-top" style="font-size:11px;padding:4px 9px">🔥 Top Sellers</button>
+                  <button class="btn btn-sm" onclick="toggleQuickPickMode('recent')" id="qp-tab-recent" style="font-size:11px;padding:4px 9px">🕐 Recent</button>
+                </div>
+              </div>
+              <div id="quick-pick-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px"></div>
             </div>
             <div class="tbl-wrap"><table id="bill-tbl">
               <thead><tr>
@@ -682,10 +744,23 @@ input[readonly]{background:var(--bg3);color:var(--text2)}
         <button class="btn btn-p" onclick="saveSettings()">Save Settings</button>
       </div>
       <div class="card">
-        <div class="ct" style="margin-bottom:12px">Data Management</div>
-        <p style="color:var(--text2);font-size:12px;margin-bottom:14px;line-height:1.6">Your data is stored locally in a SQLite database. Always keep a backup on a separate drive.</p>
+        <div class="ct" style="margin-bottom:12px">💾 Data Management & Auto-Backup</div>
+        <p style="color:var(--text2);font-size:12px;margin-bottom:14px;line-height:1.6">Your data is stored locally in SQLite. With auto-backup enabled, a copy is saved silently each time you close the app — last 14 backups are kept.</p>
+        <div class="fg" style="margin-bottom:12px">
+          <label class="fl"><input type="checkbox" id="s-auto-backup" style="width:auto;margin-right:6px"/> Enable Auto-Backup on App Close (recommended)</label>
+        </div>
+        <div class="fg" style="margin-bottom:12px">
+          <label class="fl">Auto-Backup Folder (leave empty for Documents\AlankarBackups)</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="s-backup-folder" placeholder="C:\Users\You\Documents\AlankarBackups" style="flex:1;font-family:monospace;font-size:12px"/>
+            <button class="btn btn-sm" onclick="pickBackupFolder()">📁 Browse...</button>
+          </div>
+        </div>
+        <div id="last-backup-info" style="font-size:11.5px;color:var(--text3);margin-bottom:12px;padding:8px 10px;background:var(--bg3);border-radius:6px;display:none"></div>
         <div class="action-bar">
-          <button class="btn btn-p" onclick="doBackup()">⬇ Backup Database Now</button>
+          <button class="btn btn-p" onclick="saveAutoBackupSettings()">💾 Save Auto-Backup Settings</button>
+          <button class="btn" onclick="runManualAutoBackup()">⚡ Run Backup Now</button>
+          <button class="btn" onclick="doBackup()">⬇ Download Backup (.db)</button>
           <button class="btn" onclick="showDbPath()">📁 Show Database Location</button>
         </div>
         <div id="db-path-info" style="margin-top:12px;font-size:11px;color:var(--text3);font-family:'Courier New',monospace;display:none;padding:10px;background:var(--bg3);border-radius:var(--radius);word-break:break-all"></div>
@@ -816,9 +891,10 @@ input[readonly]{background:var(--bg3);color:var(--text2)}
         </div>
       </div>
     </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;flex-wrap:wrap">
       <button class="btn" onclick="cm('m-prod')">Cancel</button>
       <button class="btn btn-p" onclick="saveProd()">Save Product</button>
+      <button class="btn btn-gold" onclick="saveAndPrintLabels()">💾 Save & 🏷️ Print Labels</button>
     </div>
   </div>
 </div>
@@ -903,6 +979,37 @@ input[readonly]{background:var(--bg3);color:var(--text2)}
     <div style="display:flex;justify-content:flex-end;gap:8px">
       <button class="btn" onclick="cm('m-cust')">Cancel</button>
       <button class="btn btn-p" onclick="saveCust()">Save Customer</button>
+    </div>
+  </div>
+</div>
+
+<!-- WhatsApp Share Bill Modal -->
+<div id="m-wa-share" class="overlay">
+  <div class="modal" style="width:440px">
+    <div class="modal-hd">
+      <span class="modal-title">📱 Share Bill via WhatsApp</span>
+      <button class="close-btn" onclick="skipWhatsApp()">×</button>
+    </div>
+    <div style="padding:6px 0 12px">
+      <div style="background:linear-gradient(135deg,#E8F5E9,#C8E6C9);border:2px solid #25D366;border-radius:10px;padding:14px;margin-bottom:14px">
+        <div style="font-size:28px;text-align:center;margin-bottom:6px">📲</div>
+        <div style="text-align:center;font-weight:700;font-size:14px;color:#1B5E20;margin-bottom:4px">
+          Send bill to customer's WhatsApp?
+        </div>
+        <div style="text-align:center;font-size:12.5px;color:#2E7D32">
+          Customer: <b id="wa-customer-name">-</b><br>
+          Phone: <b id="wa-phone-display" style="font-family:monospace">-</b><br>
+          Bill: <b id="wa-bill-num">-</b> · Total: <b>₹<span id="wa-total">0</span></b>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text2);background:#FFF7DC;border:1px dashed var(--gold-dark);padding:9px 12px;border-radius:6px;margin-bottom:10px">
+        💡 WhatsApp Web will open in your browser with the bill ready to send.<br>
+        Make sure WhatsApp Web is logged in on this PC.
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:8px">
+      <button class="btn" onclick="skipWhatsApp()" style="flex:1">⏭ Skip</button>
+      <button class="btn btn-p" onclick="sendToWhatsApp()" style="flex:1.5;background:#25D366;border-color:#1DA851;color:#fff">📲 Send to WhatsApp</button>
     </div>
   </div>
 </div>
@@ -1232,6 +1339,70 @@ async function loadSettings() {
     // Don't auto-load list (network roundtrip), but show what's saved
     showSavedPrintersChoice();
   }
+
+  // Auto-backup settings
+  const autoBackupEl = document.getElementById('s-auto-backup');
+  const backupFolderEl = document.getElementById('s-backup-folder');
+  const lastBackupEl = document.getElementById('last-backup-info');
+  if (autoBackupEl) autoBackupEl.checked = (settings.auto_backup_enabled !== '0');
+  if (backupFolderEl) backupFolderEl.value = settings.auto_backup_folder || '';
+  if (lastBackupEl) {
+    if (settings.last_auto_backup) {
+      try {
+        const d = new Date(settings.last_auto_backup);
+        lastBackupEl.textContent = `✅ Last auto-backup: ${d.toLocaleString('en-IN')}`;
+        lastBackupEl.style.display = 'block';
+      } catch (e) {}
+    } else {
+      lastBackupEl.textContent = '⏳ No auto-backup run yet. Close app to trigger first backup.';
+      lastBackupEl.style.display = 'block';
+    }
+  }
+}
+
+// === AUTO-BACKUP ===
+async function saveAutoBackupSettings() {
+  const enabled = document.getElementById('s-auto-backup').checked;
+  const folder = document.getElementById('s-backup-folder').value.trim();
+  try {
+    await API.settings.setMany({
+      auto_backup_enabled: enabled ? '1' : '0',
+      auto_backup_folder: folder,
+    });
+    settings.auto_backup_enabled = enabled ? '1' : '0';
+    settings.auto_backup_folder = folder;
+    showAlert(`Auto-backup ${enabled ? 'ENABLED' : 'DISABLED'}${enabled && folder ? ` → ${folder}` : ''}`);
+  } catch (e) { showError(e); }
+}
+
+async function pickBackupFolder() {
+  try {
+    const result = await API.backup.pickFolder();
+    if (result && result.ok && result.path) {
+      document.getElementById('s-backup-folder').value = result.path;
+      showAlert('Folder selected. Click Save to apply.');
+    }
+  } catch (e) { showError(e); }
+}
+
+async function runManualAutoBackup() {
+  const folder = document.getElementById('s-backup-folder').value.trim();
+  try {
+    const result = await API.backup.auto(folder);
+    if (result && result.ok) {
+      showAlert(`✅ Backup saved to:\n${result.path}`);
+      // Refresh "last backup" display
+      await API.settings.set('last_auto_backup', new Date().toISOString());
+      settings.last_auto_backup = new Date().toISOString();
+      const lastBackupEl = document.getElementById('last-backup-info');
+      if (lastBackupEl) {
+        lastBackupEl.textContent = `✅ Last backup: ${new Date().toLocaleString('en-IN')}`;
+        lastBackupEl.style.display = 'block';
+      }
+    } else {
+      showAlert(`Backup failed: ${result && result.error ? result.error : 'Unknown error'}`,'e');
+    }
+  } catch (e) { showError(e); }
 }
 
 function updateGSTModeExample(mode) {
@@ -1437,6 +1608,145 @@ async function loadBillPage() {
     const inp = document.getElementById('bill-scan');
     if (inp) inp.focus();
   }, 150);
+  // Load Quick Pick (top sellers / recent items)
+  loadQuickPick();
+  // Load Today's Summary cards
+  loadTodaySummary();
+}
+
+// === TODAY'S SUMMARY CARDS ===
+async function loadTodaySummary() {
+  try {
+    const dash = await API.reports.dashboard();
+    if (!dash) return;
+    const todaySales = Number(dash.todaySales || 0);
+    const todayCount = Number(dash.todayCount || 0);
+    const monthSales = Number(dash.monthSales || 0);
+    const monthCount = Number(dash.monthCount || 0);
+    const lowStock = Number(dash.lowStock || 0);
+
+    const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+
+    setText('ts-sales', '₹' + todaySales.toFixed(0));
+    setText('ts-sales-sub', todayCount > 0 ? `${todayCount} bill${todayCount>1?'s':''} today` : 'Be the first sale!');
+    setText('ts-bills', String(todayCount));
+    const avg = todayCount > 0 ? Math.round(todaySales / todayCount) : 0;
+    setText('ts-bills-sub', todayCount > 0 ? `Avg ₹${avg} per bill` : 'No bills yet');
+    setText('ts-month', '₹' + monthSales.toFixed(0));
+    setText('ts-month-sub', `${monthCount} bill${monthCount===1?'':'s'} this month`);
+    setText('ts-lowstock', String(lowStock));
+    setText('ts-lowstock-sub', lowStock === 0 ? 'Stock is healthy 👍' : 'items need restocking');
+  } catch (e) {
+    console.warn('Today summary load error:', e);
+  }
+}
+
+// === QUICK PICK ===
+// Shows top-selling or recently-sold products as one-click buttons
+let quickPickMode = 'top';   // 'top' or 'recent'
+
+async function loadQuickPick() {
+  try {
+    const sec = document.getElementById('quick-pick-section');
+    if (!sec) return;
+    let items = [];
+    if (quickPickMode === 'top') {
+      // Dashboard topProducts returns product_name + qty_sold + revenue
+      const dash = await API.dashboard();
+      const tops = (dash && dash.topProducts) ? dash.topProducts : [];
+      // Match each top-selling name to full product data from allProds
+      items = tops.map(t => {
+        const full = (allProds || []).find(p => p.name === t.product_name);
+        return full ? { ...full, qty_sold: t.qty_sold } : null;
+      }).filter(Boolean).slice(0, 8);
+    } else {
+      // Recent: pull recent bills, get unique products from their items
+      items = await loadRecentSoldProducts(8);
+    }
+
+    // Fallback: if no sales yet, show first 8 in-stock products
+    if (!items.length) {
+      items = (allProds || []).filter(p => (p.stock||0) > 0).slice(0, 8);
+    }
+    if (!items.length) {
+      sec.style.display = 'none';
+      return;
+    }
+    sec.style.display = 'block';
+    renderQuickPick(items);
+    updateQuickPickTabs();
+  } catch (e) {
+    console.warn('Quick pick load failed:', e);
+    const sec = document.getElementById('quick-pick-section');
+    if (sec) sec.style.display = 'none';
+  }
+}
+
+async function loadRecentSoldProducts(limit) {
+  // Fetch recent bills from last 7 days, get unique products from their items
+  try {
+    const today = new Date();
+    const past = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const fmt = d => d.toISOString().split('T')[0];
+    const recent = await API.bills.list(fmt(past), fmt(today));
+    const seen = new Set();
+    const out = [];
+    for (const b of (recent || [])) {
+      try {
+        const items = await API.bills.items(b.id);
+        for (const it of (items || [])) {
+          if (seen.has(it.product_id)) continue;
+          seen.add(it.product_id);
+          const full = (allProds || []).find(p => p.id === it.product_id);
+          if (full) out.push(full);
+          if (out.length >= limit) break;
+        }
+      } catch (e) { /* skip this bill */ }
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+function renderQuickPick(items) {
+  const grid = document.getElementById('quick-pick-grid');
+  if (!grid) return;
+  grid.innerHTML = items.map(p => {
+    const lowStock = (p.stock || 0) <= 0;
+    const disabled = lowStock ? ' disabled' : '';
+    const cardClick = lowStock ? '' : `onclick="quickPickAdd(${p.id})"`;
+    return `<div class="qp-card${disabled}" ${cardClick}>
+      <div class="qp-name">${esc(p.name)}</div>
+      <div class="qp-foot">
+        <span class="qp-price">₹${p.selling_price}</span>
+        <span class="qp-stock ${lowStock?'low':''}">${lowStock?'OUT':'Stk: '+(p.stock||0)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleQuickPickMode(mode) {
+  quickPickMode = mode;
+  loadQuickPick();
+}
+
+function updateQuickPickTabs() {
+  const tabTop = document.getElementById('qp-tab-top');
+  const tabRecent = document.getElementById('qp-tab-recent');
+  if (tabTop && tabRecent) {
+    tabTop.classList.toggle('active', quickPickMode === 'top');
+    tabRecent.classList.toggle('active', quickPickMode === 'recent');
+  }
+}
+
+function quickPickAdd(productId) {
+  const p = (allProds || []).find(x => x.id === productId);
+  if (!p) { showAlert('Product not found','e'); return; }
+  if ((p.stock || 0) <= 0) { showAlert(`${p.name} is OUT OF STOCK`,'e'); return; }
+  // Use the same flow as scanning the barcode
+  processScannedBarcode(p.barcode || '');
 }
 
 async function lookupCust() {
@@ -1538,6 +1848,103 @@ function setupBillScanner() {
   });
 }
 
+// === Quick Product Search on Billing Page (when scan fails) ===
+let billSearchHighlight = -1;
+let billSearchMatches = [];
+
+function searchProductOnBill() {
+  const q = (document.getElementById('bill-search').value || '').trim().toLowerCase();
+  const box = document.getElementById('bill-search-results');
+  if (q.length < 2) {
+    box.style.display = 'none';
+    billSearchHighlight = -1;
+    billSearchMatches = [];
+    return;
+  }
+  // Search by name (case-insensitive) OR barcode prefix
+  billSearchMatches = (allProds || [])
+    .filter(p => (p.name||'').toLowerCase().includes(q) || (p.barcode||'').includes(q))
+    .slice(0, 10);
+  if (!billSearchMatches.length) {
+    box.innerHTML = '<div style="padding:14px;color:#666;font-size:13px">No products match. Try fewer letters.</div>';
+    box.style.display = 'block';
+    billSearchHighlight = -1;
+    return;
+  }
+  billSearchHighlight = 0;
+  renderSearchResults();
+  box.style.display = 'block';
+}
+
+function renderSearchResults() {
+  const box = document.getElementById('bill-search-results');
+  box.innerHTML = billSearchMatches.map((p, i) => {
+    const sel = (i === billSearchHighlight);
+    const lowStock = p.stock <= 0;
+    return `<div style="padding:10px 14px;cursor:pointer;border-bottom:1px solid #eee;${sel?'background:#FFF7DC':''}"
+              onmouseover="billSearchHighlight=${i};renderSearchResults()"
+              onclick="pickSearchResult(${i})">
+              <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+                <div style="flex:1">
+                  <div style="font-weight:700;font-size:14px;color:#000">${esc(p.name)}</div>
+                  <div style="font-size:11px;color:#666;margin-top:2px">
+                    <span style="font-family:monospace">${esc(p.barcode||'')}</span>
+                    ${p.category ? '· '+esc(p.category) : ''}
+                    · Stock: <b style="color:${lowStock?'#c00':'#080'}">${p.stock||0}</b>
+                  </div>
+                </div>
+                <div style="font-weight:900;font-size:15px;color:var(--accent);white-space:nowrap">₹${p.selling_price}</div>
+              </div>
+            </div>`;
+  }).join('');
+}
+
+function onSearchKey(ev) {
+  if (!billSearchMatches.length) return;
+  if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    billSearchHighlight = Math.min(billSearchHighlight + 1, billSearchMatches.length - 1);
+    renderSearchResults();
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    billSearchHighlight = Math.max(billSearchHighlight - 1, 0);
+    renderSearchResults();
+  } else if (ev.key === 'Enter') {
+    ev.preventDefault();
+    if (billSearchHighlight >= 0) pickSearchResult(billSearchHighlight);
+  } else if (ev.key === 'Escape') {
+    document.getElementById('bill-search-results').style.display = 'none';
+    document.getElementById('bill-search').value = '';
+  }
+}
+
+function pickSearchResult(idx) {
+  const p = billSearchMatches[idx];
+  if (!p) return;
+  // Trigger the same flow as if we scanned the barcode
+  processScannedBarcode(p.barcode);
+  // Reset search
+  document.getElementById('bill-search').value = '';
+  document.getElementById('bill-search-results').style.display = 'none';
+  billSearchMatches = [];
+  billSearchHighlight = -1;
+  // Auto-focus back on scan input (so cashier can continue scanning)
+  setTimeout(() => {
+    const inp = document.getElementById('bill-scan');
+    if (inp) inp.focus();
+  }, 100);
+}
+
+// Close search dropdown when clicking outside
+document.addEventListener('click', (e) => {
+  const sb = document.getElementById('bill-search');
+  const box = document.getElementById('bill-search-results');
+  if (!sb || !box) return;
+  if (e.target !== sb && !box.contains(e.target)) {
+    box.style.display = 'none';
+  }
+});
+
 async function processScannedBarcode(code) {
   const fb = document.getElementById('scan-feedback');
   // Find product by barcode
@@ -1636,9 +2043,100 @@ async function saveBill() {
     }
     await API.printHTML(billHtml, printOpts);
     showAlert(`Bill ${result.billNum} saved & sent to printer!`);
+    // Offer WhatsApp share if customer phone is provided
+    const fullBill = {...bill, id:result.billId, bill_number:result.billNum};
+    if (bill.customer_phone && bill.customer_phone.length >= 10) {
+      setTimeout(() => offerWhatsAppShare(fullBill, billItems), 600);
+    }
     clearBill();
     allProds = await API.products.list();
+    // Refresh quick pick — top sellers might have changed
+    loadQuickPick();
+    // Refresh today's summary — sales numbers just changed!
+    loadTodaySummary();
   } catch (e) { showError(e); }
+}
+
+// === WHATSAPP BILL SHARING ===
+// Shows confirmation modal, then opens WhatsApp Web with customer's number + bill text
+function offerWhatsAppShare(bill, items) {
+  const ov = document.getElementById('m-wa-share');
+  if (!ov) return;
+  document.getElementById('wa-bill-num').textContent = bill.bill_number || bill.id;
+  document.getElementById('wa-customer-name').textContent = bill.customer_name || 'Customer';
+  document.getElementById('wa-phone-display').textContent = bill.customer_phone;
+  document.getElementById('wa-total').textContent = fmt(bill.total || 0);
+  // Store bill for the share button
+  window.__currentWAbill = bill;
+  window.__currentWAitems = items;
+  om('m-wa-share');
+}
+
+function sendToWhatsApp() {
+  const bill = window.__currentWAbill;
+  const items = window.__currentWAitems;
+  if (!bill || !bill.customer_phone) { showAlert('No phone number to share','e'); return; }
+
+  // Build customer-friendly bill text
+  const shopName = settings.store_name || 'Alankar Pooja Stores';
+  const shopPhone = settings.store_phone || '';
+  const shopAddr = settings.store_address || '';
+  const gstin = settings.store_gstin || '';
+
+  let msg = `🪔 *${shopName}* 🪔\n`;
+  if (shopAddr) msg += `${shopAddr}\n`;
+  if (shopPhone) msg += `📞 ${shopPhone}\n`;
+  if (gstin) msg += `GSTIN: ${gstin}\n`;
+  msg += `\n══════════════════\n`;
+  msg += `🧾 *TAX INVOICE*\n`;
+  msg += `Bill No: *${bill.bill_number || bill.id}*\n`;
+  msg += `Date: ${bill.bill_date} ${bill.bill_time || ''}\n`;
+  msg += `Customer: ${bill.customer_name || 'Walk-in'}\n`;
+  msg += `══════════════════\n\n`;
+
+  // Items
+  msg += `*ITEMS:*\n`;
+  (items || []).forEach((it, i) => {
+    const name = (it.product_name || '').substring(0, 28);
+    msg += `${i + 1}. ${name}\n`;
+    msg += `   ${it.qty} x ₹${Number(it.rate).toFixed(2)} = ₹${Number(it.total_amount).toFixed(2)}\n`;
+  });
+
+  msg += `\n══════════════════\n`;
+  msg += `Subtotal: ₹${Number(bill.subtotal || 0).toFixed(2)}\n`;
+  if (bill.cgst > 0) msg += `CGST: ₹${Number(bill.cgst).toFixed(2)}\n`;
+  if (bill.sgst > 0) msg += `SGST: ₹${Number(bill.sgst).toFixed(2)}\n`;
+  if (bill.discount > 0) msg += `Discount: -₹${Number(bill.discount).toFixed(2)}\n`;
+  msg += `\n*TOTAL: ₹${Number(bill.total || 0).toFixed(2)}*\n`;
+  msg += `Payment: ${bill.payment_mode || 'Cash'}\n`;
+  msg += `══════════════════\n\n`;
+  msg += `🙏 Thank you for visiting!\n`;
+  msg += `Visit us again 🪔`;
+
+  // Format phone for WhatsApp: must be 91XXXXXXXXXX (no +, no spaces)
+  let phone = String(bill.customer_phone).replace(/[^0-9]/g, '');
+  if (phone.length === 10) phone = '91' + phone;          // add India country code
+  else if (phone.startsWith('0')) phone = '91' + phone.substring(1);
+  else if (phone.length === 12 && phone.startsWith('91')) { /* already correct */ }
+
+  // wa.me URL — opens WhatsApp Web/Desktop/Mobile with message pre-filled
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+
+  // Open in default browser (will trigger WhatsApp Web/Desktop)
+  if (window.api && window.api.openExternal) {
+    window.api.openExternal(url);
+  } else {
+    window.open(url, '_blank');
+  }
+
+  cm('m-wa-share');
+  showAlert('📱 Opening WhatsApp...');
+}
+
+function skipWhatsApp() {
+  cm('m-wa-share');
+  window.__currentWAbill = null;
+  window.__currentWAitems = null;
 }
 
 function clearBill() {
@@ -1874,6 +2372,60 @@ async function saveProd() {
     if (editProdId) { payload.id = editProdId; await API.products.update(payload); showAlert('Product updated!'); }
     else { await API.products.insert(payload); showAlert('Product added!'); }
     cm('m-prod'); loadProds(); editProdId = null;
+  } catch (e) {
+    if (String(e.message||e).includes('UNIQUE')) showAlert('A product with this barcode already exists','e');
+    else showError(e);
+  }
+}
+
+// Save the product AND immediately print labels for it
+async function saveAndPrintLabels() {
+  const name = document.getElementById('p-name').value.trim();
+  const price = parseFloat(document.getElementById('p-price').value);
+  if (!name || !price || price <= 0) { showAlert('Name and a valid price are required','e'); return; }
+
+  // Ask for label quantity FIRST (before saving)
+  const qtyStr = prompt(`How many labels to print for "${name}"?`, '10');
+  if (qtyStr === null) return;  // user cancelled
+  const qty = parseInt(qtyStr);
+  if (!qty || qty < 1 || qty > 500) { showAlert('Enter a valid quantity (1-500)','e'); return; }
+
+  const bc = document.getElementById('p-bc').value.trim() || ('890' + Math.floor(Math.random()*9000000000 + 1000000000));
+  const payload = {
+    name,
+    category: document.getElementById('p-cat').value,
+    unit: document.getElementById('p-unit').value,
+    hsn: document.getElementById('p-hsn').value,
+    gst_rate: parseInt(document.getElementById('p-gst').value),
+    selling_price: price,
+    cost_price: parseFloat(document.getElementById('p-cost').value) || 0,
+    stock: parseInt(document.getElementById('p-stock').value) || 0,
+    min_stock: parseInt(document.getElementById('p-minstk').value) || 10,
+    barcode: bc,
+  };
+
+  try {
+    // Step 1: Save product
+    let savedProduct;
+    if (editProdId) {
+      payload.id = editProdId;
+      await API.products.update(payload);
+      savedProduct = payload;
+      showAlert('Product updated! Sending labels to printer...');
+    } else {
+      const result = await API.products.insert(payload);
+      savedProduct = { ...payload, id: result && result.id };
+      showAlert('Product saved! Sending labels to printer...');
+    }
+
+    // Step 2: Close modal & refresh list
+    cm('m-prod');
+    await loadProds();
+    editProdId = null;
+
+    // Step 3: Print labels for this product (TSPL via Python)
+    await buildAndPrintTSCLabels(savedProduct, qty);
+
   } catch (e) {
     if (String(e.message||e).includes('UNIQUE')) showAlert('A product with this barcode already exists','e');
     else showError(e);
@@ -2205,7 +2757,7 @@ async function buildAndPrintTSCLabels(product, qty, opts) {
     // TEXT x,y,"font",rotation,x_mult,y_mult,alignment(2=center),"data"
     out += `TEXT ${cx},${nameY},"3",0,1,1,2,"${name}"\r\n`;
     // BARCODE x,y,"type",height,readable(1=show number),rotation,narrow,wide,"data"
-    out += `BARCODE ${bcX},${bcY},"128",${bcH},1,0,2,4,"${bc}"\r\n`;
+    out += `BARCODE ${bcX},${bcY},"128",${bcH},1,0,3,6,"${bc}"\r\n`;
     out += `TEXT ${cx},${priceY},"3",0,1,1,2,"${price}"\r\n`;
     return out;
   }
@@ -2675,7 +3227,10 @@ async function runSales() {
       <td>${fmt(b.subtotal)}</td>
       <td>${fmt((b.cgst||0)+(b.sgst||0))}</td>
       <td><strong>${fmt(b.total)}</strong></td>
-      <td><button class="btn btn-sm btn-icon" onclick="reprintBill(${b.id})" title="Reprint">🖨</button></td>
+      <td>
+        <button class="btn btn-sm btn-icon" onclick="reprintBill(${b.id})" title="Reprint">🖨</button>
+        ${b.customer_phone ? `<button class="btn btn-sm btn-icon" onclick="resendWhatsAppBill(${b.id})" title="Resend on WhatsApp" style="margin-left:4px;background:#25D366;border-color:#1DA851;color:#fff">📱</button>` : ''}
+      </td>
     </tr>`;
   }));
   const t = document.getElementById('sr-tbl');
@@ -2692,6 +3247,20 @@ async function reprintBill(billId) {
     printOpts.deviceName = settings.bill_printer_name;
   }
   await API.printHTML(buildBillHTML(bill, items), printOpts);
+}
+
+// Resend an existing bill via WhatsApp from Bills/Reports page
+async function resendWhatsAppBill(billId) {
+  try {
+    const bill = await API.bills.byId(billId);
+    const items = await API.bills.items(billId);
+    if (!bill || !items) { showAlert('Bill not found','e'); return; }
+    if (!bill.customer_phone || bill.customer_phone.length < 10) {
+      showAlert('No phone number on this bill','e');
+      return;
+    }
+    offerWhatsAppShare(bill, items);
+  } catch (e) { showError(e); }
 }
 
 async function printSalesReport() {
