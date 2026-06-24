@@ -2044,9 +2044,12 @@ async function saveBill() {
     await API.printHTML(billHtml, printOpts);
     showAlert(`Bill ${result.billNum} saved & sent to printer!`);
     // Offer WhatsApp share if customer phone is provided
+    // IMPORTANT: snapshot items + bill BEFORE clearBill() wipes them
     const fullBill = {...bill, id:result.billId, bill_number:result.billNum};
-    if (bill.customer_phone && bill.customer_phone.length >= 10) {
-      setTimeout(() => offerWhatsAppShare(fullBill, billItems), 600);
+    const itemsSnapshot = billItems.map(it => ({...it}));  // deep copy each item
+    const phoneCheck = (bill.customer_phone || '').replace(/[^0-9]/g, '');
+    if (phoneCheck.length >= 10) {
+      setTimeout(() => offerWhatsAppShare(fullBill, itemsSnapshot), 600);
     }
     clearBill();
     allProds = await API.products.list();
@@ -2077,41 +2080,58 @@ function sendToWhatsApp() {
   const items = window.__currentWAitems;
   if (!bill || !bill.customer_phone) { showAlert('No phone number to share','e'); return; }
 
-  // Build customer-friendly bill text
+  // Shop info
   const shopName = settings.store_name || 'Alankar Pooja Stores';
   const shopPhone = settings.store_phone || '';
   const shopAddr = settings.store_address || '';
-  const gstin = settings.store_gstin || '';
+  const gstin = settings.store_gstin || settings.gstin || '';
 
-  let msg = `🪔 *${shopName}* 🪔\n`;
+  // Build clean text message — only safe characters, no decorative emojis that break on WhatsApp
+  let msg = '';
+  msg += `*${shopName}*\n`;
   if (shopAddr) msg += `${shopAddr}\n`;
-  if (shopPhone) msg += `📞 ${shopPhone}\n`;
+  if (shopPhone) msg += `Phone: ${shopPhone}\n`;
   if (gstin) msg += `GSTIN: ${gstin}\n`;
-  msg += `\n══════════════════\n`;
-  msg += `🧾 *TAX INVOICE*\n`;
+  msg += `--------------------------------\n`;
+  msg += `*TAX INVOICE*\n`;
   msg += `Bill No: *${bill.bill_number || bill.id}*\n`;
-  msg += `Date: ${bill.bill_date} ${bill.bill_time || ''}\n`;
+  msg += `Date: ${bill.bill_date || ''} ${bill.bill_time || ''}\n`.trim() + '\n';
   msg += `Customer: ${bill.customer_name || 'Walk-in'}\n`;
-  msg += `══════════════════\n\n`;
+  msg += `--------------------------------\n`;
 
-  // Items
-  msg += `*ITEMS:*\n`;
-  (items || []).forEach((it, i) => {
-    const name = (it.product_name || '').substring(0, 28);
-    msg += `${i + 1}. ${name}\n`;
-    msg += `   ${it.qty} x ₹${Number(it.rate).toFixed(2)} = ₹${Number(it.total_amount).toFixed(2)}\n`;
-  });
+  // Items — always show, even if rate/qty parsing has issues
+  msg += `*ITEMS PURCHASED:*\n`;
+  if (!items || items.length === 0) {
+    msg += `(items details unavailable)\n`;
+  } else {
+    items.forEach((it, i) => {
+      const name = String(it.product_name || it.name || 'Item').substring(0, 30);
+      const qty = Number(it.qty || it.quantity || 1);
+      const rate = Number(it.rate || it.price || it.selling_price || 0);
+      const total = Number(it.total_amount || it.total || (qty * rate) || 0);
+      msg += `${i + 1}. ${name}\n`;
+      msg += `    ${qty} x Rs.${rate.toFixed(2)} = Rs.${total.toFixed(2)}\n`;
+    });
+  }
 
-  msg += `\n══════════════════\n`;
-  msg += `Subtotal: ₹${Number(bill.subtotal || 0).toFixed(2)}\n`;
-  if (bill.cgst > 0) msg += `CGST: ₹${Number(bill.cgst).toFixed(2)}\n`;
-  if (bill.sgst > 0) msg += `SGST: ₹${Number(bill.sgst).toFixed(2)}\n`;
-  if (bill.discount > 0) msg += `Discount: -₹${Number(bill.discount).toFixed(2)}\n`;
-  msg += `\n*TOTAL: ₹${Number(bill.total || 0).toFixed(2)}*\n`;
+  msg += `--------------------------------\n`;
+  const subtotal = Number(bill.subtotal || 0);
+  const cgst = Number(bill.cgst || 0);
+  const sgst = Number(bill.sgst || 0);
+  const discount = Number(bill.discount || 0);
+  const total = Number(bill.total || bill.total_amount || 0);
+
+  if (subtotal > 0) msg += `Subtotal: Rs.${subtotal.toFixed(2)}\n`;
+  if (cgst > 0) msg += `CGST: Rs.${cgst.toFixed(2)}\n`;
+  if (sgst > 0) msg += `SGST: Rs.${sgst.toFixed(2)}\n`;
+  if (discount > 0) msg += `Discount: -Rs.${discount.toFixed(2)}\n`;
+  msg += `*TOTAL: Rs.${total.toFixed(2)}*\n`;
   msg += `Payment: ${bill.payment_mode || 'Cash'}\n`;
-  msg += `══════════════════\n\n`;
-  msg += `🙏 Thank you for visiting!\n`;
-  msg += `Visit us again 🪔`;
+  msg += `--------------------------------\n`;
+  msg += `*NO RETURN, NO EXCHANGE, NO CREDIT*\n`;
+  msg += `--------------------------------\n`;
+  msg += `Thank you for visiting!\n`;
+  msg += `Visit us again.`;
 
   // Format phone for WhatsApp: must be 91XXXXXXXXXX (no +, no spaces)
   let phone = String(bill.customer_phone).replace(/[^0-9]/g, '');
@@ -2130,7 +2150,7 @@ function sendToWhatsApp() {
   }
 
   cm('m-wa-share');
-  showAlert('📱 Opening WhatsApp...');
+  showAlert('Opening WhatsApp...');
 }
 
 function skipWhatsApp() {
